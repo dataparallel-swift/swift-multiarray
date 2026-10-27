@@ -15,9 +15,10 @@
 /// A view of uninitialized storage using the surface element type.
 ///
 /// On success, initialize exactly the prefix reported through `initializedCount`.
-/// The synchronous initializer also requires that prefix count on throw; the
-/// asynchronous initializer uses per-index tracking to clean up scattered writes
-/// on throw. Follow the enclosing initializer's lifetime and concurrency contract.
+/// Prefix-cleanup initialization also requires that count on throw; scattered
+/// initialization uses per-index tracking when needed to clean up arbitrary
+/// writes on throw. Follow the enclosing initializer's lifetime and concurrency
+/// contract.
 /// This view does not own the allocation and must not escape the initializer.
 public struct UnsafeUninitializedMultiArrayBuffer<Element> where Element: Generic, Element.RawRepresentation: ArrayData {
     @usableFromInline

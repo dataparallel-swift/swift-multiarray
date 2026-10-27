@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Synchronous arbitrary-order construction via an explicit `initializationOrder:` policy, with exact cleanup of scattered initialized slots on failure and no tracking allocation for trivial representations
+
 ## [3.0.0] - 2026-10-16
 
 ### Added

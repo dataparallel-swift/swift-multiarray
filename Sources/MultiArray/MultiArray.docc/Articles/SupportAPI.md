@@ -14,7 +14,7 @@ appropriate. ``Box()`` derives storage for a mutable boxed property. See
 ``UnsafeUninitializedMultiArrayBuffer`` is the view passed to the unsafe
 construction initializers. The old name, `UninitializedMultiArrayData`, remains
 available as a deprecated alias. See <doc:ConstructingArrays> for the distinct
-synchronous-prefix and asynchronous arbitrary-order prefix contracts.
+prefix-cleanup and synchronous/asynchronous scattered-cleanup contracts.
 
 ``MultiArrayBuffer`` is separate reusable scratch storage. It has reference
 semantics and writes in place, unlike the copy-on-write `MultiArray`. An

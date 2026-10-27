@@ -12,6 +12,17 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+/// Describes the initialization order an initializer body promises to follow.
+///
+/// Both orders require a fully initialized prefix on success. The order
+/// determines how partially initialized storage is cleaned up on throw.
+public enum MultiArrayInitializationOrder: Sendable {
+    /// Initialized slots must form the reported prefix on return or throw.
+    case prefix
+    /// Slots may be initialized in any order; cleanup on throw does not rely on the count.
+    case scattered
+}
+
 extension MultiArray {
     /// Creates an array with `count` copies of a value.
     ///
@@ -102,5 +113,67 @@ extension MultiArray {
         }
         try initializingWith(buffer, &arrayData.count)
         self.arrayData = arrayData
+    }
+}
+
+public extension MultiArray where Element.RawRepresentation: PartialInitializationArrayData {
+    /// Creates an array with an explicit initialization order.
+    ///
+    /// On success, initialize exactly the reported prefix, once per slot. The
+    /// count starts at zero; the result retains its allocation capacity.
+    /// With `.prefix`, report all initialized slots as a prefix even on throw.
+    /// With `.scattered`, slots may remain scattered on throw; cleanup ignores
+    /// the reported count and tracks initialized slots only when needed.
+    ///
+    /// Requires nonnegative capacity and a count in `0...capacity` on success
+    /// or throw; violations trap. The body's typed error is otherwise rethrown.
+    /// The view must not escape. Join all concurrent writers before returning
+    /// or throwing, with one writer per index. See <doc:ConstructingArrays> for
+    /// sendability requirements, examples and debug checks.
+    ///
+    /// - Parameters:
+    ///   - count: The maximum number of elements that can be initialized.
+    ///   - initializationOrder: The initialization order the body promises to follow.
+    ///   - body: Initializes storage and reports the successful prefix length.
+    @inlinable
+    init<Failure: Error>(
+        unsafeUninitializedCapacity count: Int,
+        initializationOrder: MultiArrayInitializationOrder,
+        initializingWith body: (UnsafeUninitializedMultiArrayBuffer<Element>, inout Int) throws(Failure) -> Void
+    ) throws(Failure) {
+        switch initializationOrder {
+            case .prefix:
+                self = try Self(unsafeUninitializedCapacity: count, initializingWith: body)
+            case .scattered:
+                if !Element.RawRepresentation.requiresInitializationTracking {
+                    self = try Self(unsafeUninitializedCapacity: count) { buffer, initializedCount throws(Failure) in
+                        var reportedCount = 0
+                        defer {
+                            precondition(
+                                reportedCount >= 0 && reportedCount <= count,
+                                "MultiArray initialized count must be between zero and capacity"
+                            )
+                        }
+                        // On throw, abandon storage with count zero rather than
+                        // asking a custom prefix destructor to visit scattered slots.
+                        try body(buffer, &reportedCount)
+                        initializedCount = reportedCount
+                    }
+                    return
+                }
+                let owner = ScatteredInitializationOwner<Element>(capacity: count)
+                var initializedCount = 0
+                defer { withExtendedLifetime(owner) {} }
+                do {
+                    defer {
+                        precondition(
+                            initializedCount >= 0 && initializedCount <= count,
+                            "MultiArray initialized count must be between zero and capacity"
+                        )
+                    }
+                    try body(owner.buffer, &initializedCount)
+                }
+                self.arrayData = owner.finish(initializedCount: initializedCount)
+        }
     }
 }

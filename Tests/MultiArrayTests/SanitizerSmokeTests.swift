@@ -12,11 +12,93 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import Dispatch
+import Foundation
 import MultiArray
 import Testing
 
+private enum SynchronousInitializationError: Error, Equatable {
+    case expected
+}
+
+private final class SynchronousDestructionLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var ids: [Int] = []
+
+    func record(_ id: Int) {
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        self.ids.append(id)
+    }
+
+    var destroyed: [Int] {
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        return self.ids
+    }
+}
+
+private final class SynchronousTracked: Sendable {
+    let id: Int
+    let log: SynchronousDestructionLog
+
+    init(_ id: Int, log: SynchronousDestructionLog) {
+        self.id = id
+        self.log = log
+    }
+
+    deinit { self.log.record(self.id) }
+}
+
 @Suite
 struct SanitizerSmokeTests {
+    @Test
+    func synchronousConcurrentInitializationPublishesAfterJoining() {
+        let result = MultiArray<Product<Int32, Box<String>>>(
+            unsafeUninitializedCapacity: 256,
+            initializationOrder: .scattered
+        ) { buffer, count in
+            DispatchQueue.concurrentPerform(iterations: buffer.count) { iteration in
+                let index = buffer.count - iteration - 1
+                buffer.initializeElement(at: index, to: Product(Int32(index), Box(String(index))))
+            }
+            // concurrentPerform joins all writers before publishing the prefix.
+            count = buffer.count
+        }
+        #expect(result.count == 256)
+        for index in result.indices {
+            #expect(result[index]._0 == Int32(index))
+            #expect(result[index]._1.unbox == String(index))
+        }
+    }
+
+    @Test
+    func synchronousConcurrentFailureCleansUpAfterJoining() {
+        let log = SynchronousDestructionLog()
+        do {
+            _ = try MultiArray<Product<Box<SynchronousTracked>, Box<SynchronousTracked>>>(
+                unsafeUninitializedCapacity: 256,
+                initializationOrder: .scattered
+            ) { buffer, count throws(SynchronousInitializationError) in
+                DispatchQueue.concurrentPerform(iterations: buffer.count / 2) { iteration in
+                    let index = iteration * 2
+                    buffer.initializeElement(at: index, to: Product(
+                        Box(SynchronousTracked(index, log: log)),
+                        Box(SynchronousTracked(index + 1, log: log))
+                    ))
+                }
+                #expect(log.destroyed.isEmpty)
+                #expect(count == 0) // The writes are scattered, not a prefix.
+                throw .expected
+            }
+            Issue.record("expected construction to throw")
+        }
+        catch {
+            #expect(error == .expected)
+        }
+        #expect(log.destroyed.sorted() == Array(0 ..< 256))
+    }
+
     @Test
     func concurrentSnapshotReads() async {
         let snapshot = MultiArray(Array(0 ..< 256))

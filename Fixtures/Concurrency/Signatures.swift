@@ -19,6 +19,14 @@ private enum FixtureError: Error {
 }
 
 private func exerciseConcurrencySignatures() async throws(FixtureError) {
+    _ = try MultiArray<Box<String>>(
+        unsafeUninitializedCapacity: 4,
+        initializationOrder: .scattered
+    ) { buffer, _ throws(FixtureError) in
+        buffer.initializeElement(at: 3, to: Box("three"))
+        throw .childFailed
+    }
+
     _ = try await MultiArray<Int32>(unsafeUninitializedCapacity: 4) { buffer, count async throws(FixtureError) in
         do {
             try await withThrowingTaskGroup(of: Void.self) { group in

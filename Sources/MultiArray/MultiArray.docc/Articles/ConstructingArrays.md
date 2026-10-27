@@ -33,6 +33,39 @@ initialize a slot twice, let the view escape, or use it after the closure finish
 On throw, the reported prefix is destroyed and the closure's typed error is
 rethrown. Prefix coverage is the caller's responsibility; it is not checked.
 
+## Synchronous arbitrary-order construction
+
+When the raw representation conforms to ``PartialInitializationArrayData``,
+pass `initializationOrder: .scattered` when the body may throw with initialized
+slots scattered throughout storage rather than forming the reported prefix:
+
+@Snippet(path: "Guide", slice: "scattered-construction")
+
+On success, initialize exactly the reported prefix, once per slot, with no
+initialized slots outside it. The allocation retains its capacity. On failure,
+tracked initialized slots are destroyed independently of the reported count;
+there is no need to turn scattered writes into a prefix or report their number.
+The count must still lie in `0...capacity` on both success and throw.
+
+Representations with `requiresInitializationTracking == false` need no cleanup
+of individual slots and allocate no tracking flags. Otherwise, scattered mode
+tracks initialized indices for cleanup and, in debug builds, asserts on duplicate
+writes, missing prefix slots, or initialized slots outside the published prefix.
+These checks do not replace the caller's initialization obligations.
+
+With `initializationOrder: .prefix`, the body must report all initialized slots
+as a prefix even on throw. This matches the original synchronous initializer,
+including prefix cleanup on throw and no tracking flags. Omitting the order
+continues to select the original API. These orders describe which slots may
+remain initialized on failure, not a requirement to visit indices in ascending
+order.
+
+Synchronous does not necessarily mean sequential. Concurrent writes require
+sendable elements and representations and one writer per index. Join every
+writer before the body returns or throws, including on failure. Only the
+calling context may update the count, after joining; never let the view escape
+or remain in use after the body finishes.
+
 ## Asynchronous arbitrary-order construction
 
 When `Element.RawRepresentation` conforms to ``PartialInitializationArrayData``,
