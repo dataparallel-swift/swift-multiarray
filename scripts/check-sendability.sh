@@ -4,94 +4,72 @@ set -euo pipefail
 
 readonly ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-case "$(uname -s)" in
-  Linux)
-    readonly SWIFT_SCRATCH_PATH="${SWIFT_SCRATCH_PATH:-${ROOT_DIR}/.build}"
-    readonly FIXTURE_DIR="${ROOT_DIR}/Fixtures/Sendability"
-    readonly TEMP_DIR="$(mktemp -d)"
-    trap 'rm -rf "${TEMP_DIR}"' EXIT
+if [[ "$(uname -s)" != "Linux" ]]; then
+  exec "${ROOT_DIR}/scripts/run-linux.sh" scripts/check-sendability.sh
+fi
 
-    swift build \
-      --package-path "${ROOT_DIR}" \
-      --scratch-path "${SWIFT_SCRATCH_PATH}" \
-      --configuration release \
-      --target MultiArray
+cd "${ROOT_DIR}"
 
-    readonly BUILD_DIR="$(
-      swift build \
-        --package-path "${ROOT_DIR}" \
-        --scratch-path "${SWIFT_SCRATCH_PATH}" \
-        --configuration release \
-        --target MultiArray \
-        --show-bin-path
-    )"
-    if [[ -e "${BUILD_DIR}/Modules/MultiArray.swiftmodule" ]]; then
-      readonly MODULE_DIR="${BUILD_DIR}/Modules"
-    else
-      readonly MODULE_DIR="${BUILD_DIR}"
-    fi
-    if [[ -x "${BUILD_DIR}/MultiArrayMacros-tool" ]]; then
-      readonly PLUGIN_PATH="${BUILD_DIR}/MultiArrayMacros-tool"
-    else
-      readonly PLUGIN_PATH="${BUILD_DIR}/MultiArrayMacros"
-    fi
-    if [[ ! -e "${MODULE_DIR}/MultiArray.swiftmodule" || ! -x "${PLUGIN_PATH}" ]]; then
-      echo "error: could not find the built MultiArray module and macro plugin" >&2
-      exit 1
-    fi
+readonly FIXTURE_DIR="${ROOT_DIR}/Fixtures/Sendability"
+TEMP_DIR="$(mktemp -d)"
+readonly TEMP_DIR
+trap 'rm -rf "${TEMP_DIR}"' EXIT
 
-    readonly -a SWIFTC_ARGS=(
-      -typecheck
-      -parse-as-library
-      -swift-version 6
-      -strict-concurrency=complete
-      -warnings-as-errors
-      -I "${MODULE_DIR}"
-      -load-plugin-executable "${PLUGIN_PATH}#MultiArrayMacros"
-      "${FIXTURE_DIR}/Support.swift"
-    )
+export SWIFT_BUILD_CONFIGURATION=release
+"${ROOT_DIR}/scripts/build-linux.sh" --target MultiArray
+BUILD_DIR="$("${ROOT_DIR}/scripts/build-linux.sh" --target MultiArray --show-bin-path)"
+readonly BUILD_DIR
+if [[ -e "${BUILD_DIR}/Modules/MultiArray.swiftmodule" ]]; then
+  readonly MODULE_DIR="${BUILD_DIR}/Modules"
+else
+  readonly MODULE_DIR="${BUILD_DIR}"
+fi
+if [[ -x "${BUILD_DIR}/MultiArrayMacros-tool" ]]; then
+  readonly PLUGIN_PATH="${BUILD_DIR}/MultiArrayMacros-tool"
+else
+  readonly PLUGIN_PATH="${BUILD_DIR}/MultiArrayMacros"
+fi
+if [[ ! -e "${MODULE_DIR}/MultiArray.swiftmodule" || ! -x "${PLUGIN_PATH}" ]]; then
+  echo "error: could not find the built MultiArray module and macro plugin" >&2
+  exit 1
+fi
 
-    swiftc "${SWIFTC_ARGS[@]}" "${FIXTURE_DIR}/Positive.swift"
-    swiftc "${SWIFTC_ARGS[@]}" "${FIXTURE_DIR}/SemanticArrayDataContract.swift"
+readonly -a SWIFTC_ARGS=(
+  -typecheck
+  -parse-as-library
+  -swift-version 6
+  -strict-concurrency=complete
+  -warnings-as-errors
+  -I "${MODULE_DIR}"
+  -load-plugin-executable "${PLUGIN_PATH}#MultiArrayMacros"
+  "${FIXTURE_DIR}/Support.swift"
+)
 
-    check_rejected() {
-      local fixture="$1"
-      local expected="$2"
-      local diagnostics="${TEMP_DIR}/${fixture}.txt"
+swiftc "${SWIFTC_ARGS[@]}" "${FIXTURE_DIR}/Positive.swift"
+swiftc "${SWIFTC_ARGS[@]}" "${FIXTURE_DIR}/SemanticArrayDataContract.swift"
 
-      if swiftc "${SWIFTC_ARGS[@]}" "${FIXTURE_DIR}/${fixture}.swift" >"${diagnostics}" 2>&1; then
-        echo "error: ${fixture}.swift unexpectedly compiled" >&2
-        exit 1
-      fi
-      if ! grep -Fq "${expected}" "${diagnostics}"; then
-        echo "error: ${fixture}.swift failed without the expected ${expected} diagnostic" >&2
-        cat "${diagnostics}" >&2
-        exit 1
-      fi
-    }
+check_rejected() {
+  local fixture="$1"
+  local type="$2"
+  local diagnostics="${TEMP_DIR}/${fixture}.txt"
+  local status
 
-    check_rejected NonSendableElement Sendable
-    check_rejected NonSendableRepresentation Sendable
-    check_rejected NonSendableBuffer Sendable
-
-    echo "sendability check passed"
-    exit 0
-    ;;
-  Darwin) ;;
-  *)
-    echo "error: check-sendability.sh supports only Linux and macOS hosts" >&2
+  if swiftc "${SWIFTC_ARGS[@]}" "${FIXTURE_DIR}/${fixture}.swift" >"${diagnostics}" 2>&1; then
+    echo "error: ${fixture}.swift unexpectedly compiled" >&2
     exit 1
-    ;;
-esac
+  else
+    status=$?
+  fi
+  if [[ "${status}" -ne 1 ]] || ! grep -Fq \
+    "error: type '${type}' does not conform to the 'Sendable' protocol" "${diagnostics}"; then
+    echo "error: ${fixture}.swift did not produce the expected Sendable conformance error (compiler status ${status})" >&2
+    cat "${diagnostics}" >&2
+    exit 1
+  fi
+}
 
-readonly SWIFT_IMAGE="${SWIFT_IMAGE:-docker.io/library/swift:6.4.0-noble}"
-readonly SWIFT_SCRATCH_PATH="${SWIFT_SCRATCH_PATH:-/workspace/.build}"
-readonly CONTAINER_HOSTNAME="${CONTAINER_HOSTNAME:-swift-multiarray-sendability}"
+check_rejected NonSendableElement NonSendableElement
+check_rejected NonSendableRepresentation HiddenReference
+check_rejected NonSendableBuffer 'MultiArrayBuffer<Int32>'
 
-exec podman run --rm \
-  --hostname "${CONTAINER_HOSTNAME}" \
-  --volume "${ROOT_DIR}:/workspace" \
-  --workdir /workspace \
-  --env SWIFT_SCRATCH_PATH="${SWIFT_SCRATCH_PATH}" \
-  "${SWIFT_IMAGE}" \
-  scripts/check-sendability.sh
+echo "sendability check passed"

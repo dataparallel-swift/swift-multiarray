@@ -33,5 +33,18 @@ done < <(rg --files scripts -g '*.sh' | sort)
 
 echo "preflight: checking conflict markers and whitespace errors"
 git diff --check
+git diff --cached --check
+while IFS= read -r -d '' file; do
+  if result="$(git diff --no-index --check -- /dev/null "${file}" 2>&1)"; then
+    continue
+  else
+    status=$?
+    # A clean no-index comparison can return 1 because the files differ.
+    if [[ "${status}" -ne 1 || -n "${result}" ]]; then
+      printf '%s\n' "${result}" >&2
+      exit 1
+    fi
+  fi
+done < <(git ls-files --others --exclude-standard -z)
 
 echo "preflight passed"
