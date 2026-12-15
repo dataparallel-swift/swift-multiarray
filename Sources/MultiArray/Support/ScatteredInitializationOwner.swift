@@ -12,20 +12,17 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-/// Owns unfinished storage during arbitrary-order initialization. Until `finish`, `data.count`
-/// stays zero, so only this owner destroys the scattered initialized elements.
+/// Owns unfinished storage during arbitrary-order initialisation. Until `finish`, `data.count`
+/// stays zero, so only this owner destroys the scattered initialised elements.
 @usableFromInline
 internal final class ScatteredInitializationOwner<Element>
     where Element: Generic, Element.RawRepresentation: PartialInitializationArrayData
 {
-    private let capacity: Int
     private var data: MultiArrayData<Element.RawRepresentation>?
     private var flags: UnsafeMutablePointer<UInt8>?
 
     @usableFromInline
     init(capacity: Int) {
-        precondition(capacity >= 0, "MultiArray capacity must be nonnegative")
-        self.capacity = capacity
         self.data = MultiArrayData<Element.RawRepresentation>(unsafeUninitializedCapacity: capacity)
         if Element.RawRepresentation.requiresInitializationTracking, capacity > 0 {
             // One byte per index, not packed bits: adjacent element writers
@@ -39,20 +36,7 @@ internal final class ScatteredInitializationOwner<Element>
     @usableFromInline
     var buffer: UnsafeUninitializedMultiArrayBuffer<Element> {
         guard let data else { preconditionFailure("MultiArray initialization already finished") }
-        return UnsafeUninitializedMultiArrayBuffer(data.storage, count: self.capacity, flags: self.flags)
-    }
-
-    /// Releases only initialized slots, then relinquishes unfinished storage.
-    private func cleanup() {
-        guard let data else { return }
-        if let flags {
-            for index in 0 ..< self.capacity where flags[index] != 0 {
-                Element.RawRepresentation.deinitialize(data.storage, at: index)
-            }
-            flags.deallocate()
-            self.flags = nil
-        }
-        self.data = nil
+        return UnsafeUninitializedMultiArrayBuffer(data.storage, count: data.capacity, flags: self.flags)
     }
 
     @usableFromInline
@@ -62,7 +46,7 @@ internal final class ScatteredInitializationOwner<Element>
             #if DEBUG
             let missingIndices = (0 ..< initializedCount).filter { flags[$0] == 0 }
             assert(missingIndices.isEmpty, "MultiArray initialization left elements \(missingIndices) uninitialized")
-            let extraIndices = (initializedCount ..< self.capacity).filter { flags[$0] != 0 }
+            let extraIndices = (initializedCount ..< data.capacity).filter { flags[$0] != 0 }
             assert(extraIndices.isEmpty, "MultiArray initialization initialized elements \(extraIndices) outside the reported prefix")
             #endif
             flags.deallocate()
@@ -74,6 +58,13 @@ internal final class ScatteredInitializationOwner<Element>
     }
 
     deinit {
-        self.cleanup()
+        // On failure the allocation still owns no prefix. Destroy only the
+        // slots recorded in the flags before the allocation is released.
+        if let data, let flags {
+            for index in 0 ..< data.capacity where flags[index] != 0 {
+                Element.RawRepresentation.deinitialize(data.storage, at: index)
+            }
+            flags.deallocate()
+        }
     }
 }
