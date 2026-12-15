@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Synchronous arbitrary-order construction via an explicit `initializationOrder:` policy, with exact cleanup of scattered initialized slots on failure and no tracking allocation for trivial representations
+- Add synchronous construction with `initializationOrder: .scattered`. If the closure throws, MultiArray destroys the slots that were initialised. Storage that needs no element destruction also needs no tracking allocation.
 
 ### Fixed
 

@@ -15,7 +15,7 @@
 /// Converts an element to and from an equivalent storage representation.
 ///
 /// Conversions must preserve the logical value. For cross-isolation use, they
-/// must not mutate shared state or expose hidden non-sendable state. Derive a
+/// must neither mutate shared state nor expose non-sendable state. Derive a
 /// conformance with `@Generic`, or compose the supplied representation types.
 public protocol Generic {
     /// The representation used to store this value.
@@ -38,13 +38,13 @@ extension Generic where RawRepresentation == Self {
 /// Derives `Generic` for a struct or raw-value enum.
 ///
 /// Structs use explicitly typed stored properties and retain their memberwise
-/// initializer. Static and computed properties are excluded. Conditional stored
-/// properties and declaration-initialized stored `let` properties are unsupported;
-/// write a manual conformance or initialize immutable fields in an initializer.
+/// initialiser. Static and computed properties are excluded. Conditional stored
+/// properties require a manual conformance. Initialise stored `let` properties
+/// in an initialiser.
 /// Generic constraints belong on the original declaration.
 ///
 /// Enums must have a raw value and no associated values. Nested types must be
-/// at least `fileprivate`. Public conversion witnesses are `@inlinable` only when
+/// at least `fileprivate`. Public conversion methods are `@inlinable` only when
 /// every represented field is public or `@usableFromInline`.
 /// See <doc:RepresentingCustomTypes> for examples and declaration limitations.
 @attached(extension, conformances: Generic, names: arbitrary)
@@ -54,9 +54,8 @@ public macro Generic() = #externalMacro(module: "MultiArrayMacros", type: "Gener
 ///
 /// Use this inside an `@Generic` struct when a field's type is not itself
 /// `Generic`. The macro creates a `_name: Box<T>` backing field and transparent
-/// accessors. Initializers without a property default must initialize that
-/// backing field directly. Accessor macros cannot be applied to `let`; use an
-/// explicit `Box<T>` property for immutable fields.
+/// accessors. Initialisers without a property default must initialise that
+/// backing field directly. For an immutable field, declare a `Box<T>` property.
 @attached(accessor, names: named(get), named(set))
 @attached(peer, names: prefixed(_))
 public macro Box() = #externalMacro(module: "MultiArrayMacros", type: "BoxPropertyMacro")

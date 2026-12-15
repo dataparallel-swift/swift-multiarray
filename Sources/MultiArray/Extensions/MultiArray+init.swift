@@ -12,21 +12,22 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-/// Describes the initialization order an initializer body promises to follow.
+/// Describes the initialisation order an initialiser body promises to follow.
 ///
-/// Both orders require a fully initialized prefix on success. The order
-/// determines how partially initialized storage is cleaned up on throw.
+/// Both orders require a fully initialised prefix on success. The order
+/// determines how partially initialised storage is cleaned up on throw.
 public enum MultiArrayInitializationOrder: Sendable {
-    /// Initialized slots must form the reported prefix on return or throw.
+    /// Initialised slots must form the reported prefix on return or throw.
     case prefix
-    /// Slots may be initialized in any order; cleanup on throw does not rely on the count.
+    /// Slots may be initialised in any order. Cleanup on throw uses the slots
+    /// that were initialised.
     case scattered
 }
 
 extension MultiArray {
     /// Creates an array with `count` copies of a value.
     ///
-    /// Requires a nonnegative count. Reference-valued payloads are retained,
+    /// Requires a non-negative count. Reference-valued payloads are retained,
     /// not cloned.
     @inlinable
     public init(repeating value: Element, count: Int) {
@@ -34,19 +35,19 @@ extension MultiArray {
         self.arrayData = .init(repeating: value.rawRepresentation, count: count)
     }
 
-    // Swift 6.2 needs the body in the client to vectorize MultiArray.map;
-    // scripts/check-vectorization.sh enforces this cross-module contract.
+    // Swift 6.2 needs the body in the client to vectorise MultiArray.map.
+    // scripts/check-vectorization.sh checks this across modules.
     /// Creates an array by generating one value for each index in `0..<count`.
     ///
-    /// Requires a nonnegative count and calls the generator in index order.
-    /// If it throws, initialized elements are destroyed and its error is rethrown.
+    /// Requires a non-negative count and calls the generator in index order.
+    /// If it throws, initialised elements are destroyed and its error is rethrown.
     @inline(__always)
     @inlinable
     public init<Failure: Error>(count: Int, with generator: (Int) throws(Failure) -> Element) throws(Failure) {
         try self.init(unsafeUninitializedCapacity: count) { buffer, initializedCount throws(Failure) in
             var initialized = 0
             // This must also update the count when the generator throws:
-            // MultiArrayData.deinit deinitializes exactly this many elements.
+            // MultiArrayData.deinit deinitialises exactly this many elements.
             defer { initializedCount = initialized }
             for i in 0 ..< count {
                 let value = try generator(i)
@@ -81,22 +82,22 @@ extension MultiArray {
         }
     }
 
-    /// Creates an array by initializing a prefix of uninitialized storage.
+    /// Creates an array by initialising a prefix of uninitialised storage.
     ///
-    /// The closure receives the requested capacity and an `inout` count starting
-    /// at zero. Initialize each slot in `0..<initializedCount` exactly once and
+    /// The closure receives a buffer view and an `inout` count starting
+    /// at zero. Initialise each slot in `0..<initializedCount` exactly once and
     /// no slots outside it. Report the prefix length even on throw so cleanup
     /// can destroy those elements. The resulting array retains the capacity.
     ///
-    /// Requires a nonnegative capacity. A reported count outside `0...capacity`
+    /// Requires a non-negative capacity. A reported count outside `0...capacity`
     /// traps on success or throw. The view must not escape or remain in use after
     /// the closure finishes. If the closure throws, the prefix is destroyed and
     /// its typed error is rethrown. See <doc:ConstructingArrays> for examples.
     ///
     /// - Parameters:
-    ///   - count: The maximum number of elements that can be initialized.
-    ///   - initializingWith: A closure that initializes the buffer and reports
-    ///     the number of initialized elements.
+    ///   - count: The maximum number of elements that can be initialised.
+    ///   - initializingWith: A closure that initialises the buffer and reports
+    ///     the number of initialised elements.
     @inlinable
     public init<Failure: Error>(
         unsafeUninitializedCapacity count: Int,
@@ -117,24 +118,24 @@ extension MultiArray {
 }
 
 public extension MultiArray where Element.RawRepresentation: PartialInitializationArrayData {
-    /// Creates an array with an explicit initialization order.
+    /// Creates an array with an explicit initialisation order.
     ///
-    /// On success, initialize exactly the reported prefix, once per slot. The
-    /// count starts at zero; the result retains its allocation capacity.
-    /// With `.prefix`, report all initialized slots as a prefix even on throw.
-    /// With `.scattered`, slots may remain scattered on throw; cleanup ignores
-    /// the reported count and tracks initialized slots only when needed.
+    /// On success, initialise exactly the reported prefix, once per slot. The
+    /// count starts at zero. The result retains its allocation capacity.
+    /// With `.prefix`, report all initialised slots as a prefix even on throw.
+    /// With `.scattered`, slots may remain scattered on throw. Cleanup tracks
+    /// initialised slots only when they need destruction.
     ///
-    /// Requires nonnegative capacity and a count in `0...capacity` on success
-    /// or throw; violations trap. The body's typed error is otherwise rethrown.
+    /// A negative capacity or a reported count outside `0...capacity` traps.
+    /// Otherwise, the initialiser rethrows the body's error.
     /// The view must not escape. Join all concurrent writers before returning
     /// or throwing, with one writer per index. See <doc:ConstructingArrays> for
     /// sendability requirements, examples and debug checks.
     ///
     /// - Parameters:
-    ///   - count: The maximum number of elements that can be initialized.
-    ///   - initializationOrder: The initialization order the body promises to follow.
-    ///   - body: Initializes storage and reports the successful prefix length.
+    ///   - count: The maximum number of elements that can be initialised.
+    ///   - initializationOrder: Which slots may be initialised if the body throws.
+    ///   - body: Initialises storage and reports the successful prefix length.
     @inlinable
     init<Failure: Error>(
         unsafeUninitializedCapacity count: Int,

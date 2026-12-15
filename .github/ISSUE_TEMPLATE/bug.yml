@@ -1,0 +1,15 @@
+name: Bug report
+description: Report incorrect behaviour or a regression in MultiArray.
+body:
+  - type: textarea
+    attributes:
+      label: What happened?
+      description: Include a small reproducer, what you expected and what you observed.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Environment
+      description: Include the MultiArray version, Swift version, OS, architecture and build configuration.
+    validations:
+      required: true

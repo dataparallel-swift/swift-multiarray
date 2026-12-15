@@ -17,16 +17,16 @@ extension MultiArray {
     /// over the array's elements.
     ///
     /// Returns `MultiArray<B>` rather than `[B]` when the receiver is statically
-    /// known to be `MultiArray`. The transform runs once per element, in order;
-    /// if it throws, initialized result elements are destroyed and its error
-    /// is rethrown.
+    /// known to be `MultiArray`. The transform runs once per element, in order.
+    /// If it throws, MultiArray destroys the initialised result elements and
+    /// rethrows the error.
     @inlinable
     public func map<B: Generic>(_ transform: (Self.Element) throws -> B) rethrows -> MultiArray<B> {
         // Keep the source buffer loop-invariant. Swift 6.2 and 6.3 otherwise
-        // reload it through self[i] on every iteration, blocking vectorization.
+        // reload it through self[i] on every iteration, blocking vectorisation.
         let source = self.arrayData.storage
         // Keep the owner of source's raw pointers alive through the loop.
-        // withExtendedLifetime currently blocks the vectorization check.
+        // withExtendedLifetime currently blocks the vectorisation check.
         defer { _fixLifetime(self) }
         return try .init(count: self.count) { i in
             try transform(Element(from: Element.RawRepresentation.read(source, at: i)))

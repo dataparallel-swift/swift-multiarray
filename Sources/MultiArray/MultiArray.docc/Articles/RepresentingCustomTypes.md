@@ -6,15 +6,15 @@ Derive or write the representation that backs a `MultiArray` element.
 
 Apply ``Generic()`` to a struct whose stored properties conform to
 ``Generic``. The macro emits the conformance in an extension and preserves the
-synthesized memberwise initializer. For larger structs, it creates a balanced
-tree of ``Product`` values; a struct with no fields uses ``Unit``.
+synthesised memberwise initialiser. For larger structs, it creates a balanced
+tree of ``Product`` values. A struct with no fields uses ``Unit``.
 
 @Snippet(path: "Guide", slice: "generic")
 
 Stored properties inside `#if` blocks are unsupported (including inactive
-clauses), as are stored `let` properties initialized at their declaration.
-Initialize immutable fields in an initializer instead; defaulted `var` fields
-remain supported. Conditional methods and computed properties are allowed.
+clauses), as are stored `let` properties initialised at their declaration.
+Initialise immutable fields in an initialiser. Mutable stored properties can
+still have default values. Conditional methods and computed properties are allowed.
 For conditional stored properties, write the `Generic` conformance by hand
 instead of applying the macro.
 
@@ -24,7 +24,7 @@ properties are not part of the representation:
 @Snippet(path: "Guide", slice: "computed")
 
 Public structs may keep represented fields internal or private. In that case,
-the generated conversion witnesses cannot be `@inlinable`. Because the
+the generated conversion methods cannot be `@inlinable`. Because the
 conformance is emitted in a file-scoped extension, a nested type annotated with
 `@Generic` must be at least `fileprivate`, rather than `private`.
 
@@ -41,8 +41,8 @@ transparent access to mutable boxed properties:
 @Snippet(path: "Guide", slice: "box")
 
 Swift does not permit an accessor macro on a `let` declaration, so immutable
-fields must use `Box<Value>` directly. Initializers for an `@Box` property must
-initialize its underscored backing storage unless the property already has a
+fields must use `Box<Value>` directly. Initialisers for an `@Box` property must
+initialise its underscored backing storage unless the property already has a
 default value. Apply `@Box` to one explicitly typed stored `var` at a time,
 not a multi-binding declaration such as `var a, b: String`.
 
@@ -76,7 +76,7 @@ The conversion must preserve each logical value. Use `Unit` for no fields,
 `Product` or the `T2`–`T16` helpers for multiple fields, and `Box` for values that
 should not be decomposed. The module supplies representations for machine
 integers and floating-point values, `Bool`, SIMD vectors, `Date`, and `UUID`.
-`Float16` support is ARM64-only; `Int128`, `UInt128`, and `Float16` also have
+`Float16` support is ARM64-only. `Int128`, `UInt128`, and `Float16` also have
 platform availability requirements recorded on their conformances.
 
 For a hand-written raw-value conformance, set

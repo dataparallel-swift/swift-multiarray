@@ -16,8 +16,8 @@ import Foundation
 
 /// A storage representation that preserves the domain constraint of a
 /// `RawRepresentable` type while storing its raw value's `Generic` representation.
-/// Storage requires `Value.RawValue: Generic` and an `ArrayData` representation;
-/// binary snapshots additionally require that representation to be `BinaryArrayData`.
+/// The raw value must conform to `Generic` and its representation to
+/// `ArrayData`. Binary snapshots require a `BinaryArrayData` representation.
 ///
 /// This allows binary validation to distinguish a constrained raw-value field
 /// from an unconstrained scalar without encoding surface-type information.

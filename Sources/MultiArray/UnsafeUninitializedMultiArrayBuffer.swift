@@ -12,14 +12,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-/// A view of uninitialized storage using the surface element type.
+/// A view that accepts elements directly into uninitialised storage.
 ///
-/// On success, initialize exactly the prefix reported through `initializedCount`.
-/// Prefix-cleanup initialization also requires that count on throw; scattered
-/// initialization uses per-index tracking when needed to clean up arbitrary
-/// writes on throw. Follow the enclosing initializer's lifetime and concurrency
-/// contract.
-/// This view does not own the allocation and must not escape the initializer.
+/// Initialise each slot at most once and follow the enclosing initialiser's
+/// rules for reporting the count. The initialiser owns the allocation. Keep
+/// the view within its closure and finish all writes before returning or
+/// throwing. See <doc:ConstructingArrays> for examples.
 public struct UnsafeUninitializedMultiArrayBuffer<Element> where Element: Generic, Element.RawRepresentation: ArrayData {
     @usableFromInline
     let storage: Element.RawRepresentation.Buffer
@@ -27,7 +25,7 @@ public struct UnsafeUninitializedMultiArrayBuffer<Element> where Element: Generi
     @usableFromInline
     let flags: UnsafeMutablePointer<UInt8>?
 
-    /// The number of slots in the uninitialized allocation.
+    /// The number of slots in the uninitialised allocation.
     public let count: Int
 
     @usableFromInline
@@ -37,9 +35,9 @@ public struct UnsafeUninitializedMultiArrayBuffer<Element> where Element: Generi
         self.flags = flags
     }
 
-    /// Initializes one slot. The caller must not initialize the same slot
-    /// twice or use this view after the initializer's body completes.
-    /// Tracked duplicate initialization is asserted only in debug builds and
+    /// Initialises one slot. The caller must not initialise the same slot
+    /// twice or use this view after the initialiser's body completes.
+    /// Tracked duplicate initialisation is asserted only in debug builds and
     /// only without a race.
     @inlinable
     public func initializeElement(at index: Int, to value: consuming Element) {

@@ -1,4 +1,4 @@
-# Storage and Vectorization
+# Storage and Vectorisation
 
 Understand how field-wise storage changes memory traffic and generated code.
 
@@ -21,11 +21,11 @@ fields of the next value:
 ```
 
 This avoids padding between fields and gives a loop contiguous inputs that are
-friendlier to caches and the compiler's loop vectorizer. SIMD values remain
-atomic fields: `MultiArray<SIMD4<Float>>` stores one buffer of `SIMD4<Float>`
-values rather than four `Float` buffers.
+friendlier to caches and the compiler's loop vectoriser. SIMD values remain
+whole values. For example, `MultiArray<SIMD4<Float>>` stores one buffer of
+`SIMD4<Float>` values.
 
-## A checked vectorization example
+## A checked vectorisation example
 
 The following model and transform are compiled as part of the package tests:
 
@@ -40,10 +40,9 @@ a vector loop with matching float loads, additions, and stores. The chosen
 vector width is target-dependent: the same loop may, for example, use four-wide
 operations on ARM64 and two-wide operations on x86-64.
 
-LLVM also emits a scalar remainder and a runtime-alias fallback. Their presence
-is expected and does not mean that the primary loop failed to vectorize.
+LLVM also emits code for leftover elements and for cases where memory regions
+overlap.
 
-The representation conversion is intended to disappear after inlining. A
-public type with non-public represented fields prevents the generated
-conversion witnesses from being `@inlinable`; consider that tradeoff when the
-type is used in performance-sensitive cross-module loops.
+Inlining can remove the cost of representation conversion. For a public type,
+the macro can mark the generated conversions `@inlinable` when every stored field
+in the representation is public or `@usableFromInline`.
