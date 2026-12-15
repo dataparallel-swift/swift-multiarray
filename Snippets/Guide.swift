@@ -109,6 +109,22 @@ func makePrefix() -> MultiArray<Int32> {
 
 // snippet.end
 
+// snippet.scattered-construction
+func makeScattered(labelAt: (Int) throws -> String) throws -> MultiArray<Box<String>> {
+    try MultiArray<Box<String>>(
+        unsafeUninitializedCapacity: 4,
+        initializationOrder: .scattered
+    ) { buffer, initializedCount in
+        for index in [2, 0, 1] {
+            let label = try labelAt(index)
+            buffer.initializeElement(at: index, to: Box(label))
+        }
+        initializedCount = 3
+    }
+}
+
+// snippet.end
+
 // snippet.async-construction
 func makeInParallel() async -> MultiArray<Int32> {
     await MultiArray<Int32>(unsafeUninitializedCapacity: 4) { buffer, initializedCount async in
@@ -239,6 +255,9 @@ func guideExamples() {
 }
 
 guideExamples()
+
+let scattered = try makeScattered { String($0) }
+precondition(scattered.map { $0.unbox } == ["0", "1", "2"])
 
 let parallel = await makeInParallel()
 precondition(Array(parallel) == [0, 1, 2, 3])

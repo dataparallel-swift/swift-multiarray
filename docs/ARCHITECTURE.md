@@ -76,9 +76,9 @@ construction needs per-index tracking only for representations that require
 destruction: `Box` does, and `Product` composes that requirement. Trivial scalar
 storage can be abandoned without element cleanup. Keeping this capability in
 `PartialInitializationArrayData` avoids imposing it on existing `ArrayData`
-conformers. The async owner keeps the storage count at zero until publication,
-so scattered cleanup and ordinary prefix destruction cannot both release the
-same element. Caller obligations are documented in
+conformers. The shared scattered-initialization owner keeps the storage count
+at zero until publication, so scattered cleanup and ordinary prefix destruction
+cannot both release the same element. Caller obligations are documented in
 [Constructing Arrays](../Sources/MultiArray/MultiArray.docc/Articles/ConstructingArrays.md).
 
 `MultiArrayBuffer` deliberately has reference semantics and no CoW. This keeps

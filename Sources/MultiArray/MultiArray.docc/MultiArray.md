@@ -67,5 +67,6 @@ It supports random access and element replacement, but not append or resize.
 
 ### Unsafe construction
 
+- ``MultiArrayInitializationOrder``
 - ``UnsafeUninitializedMultiArrayBuffer``
 - ``PartialInitializationArrayData``
