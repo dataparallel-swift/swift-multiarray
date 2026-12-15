@@ -30,12 +30,12 @@ private func binaryLayoutSize<A: ArrayData>(
 extension MultiArray where Element.RawRepresentation: BinaryArrayData {
     private static var magic: UInt32 { 0x4D_41_52_52 } // MARR swiftformat:disable:this numberFormatting
 
-    /// Encodes initialized elements as a native binary snapshot.
+    /// Encodes initialised elements as a native binary snapshot.
     ///
     /// Unused capacity is omitted. Tags describe the raw representation, not the
     /// surface element type. Snapshots round-trip within the same major library
-    /// version on ABI-compatible, same-endian platforms; they are not a stable
-    /// wire format and have no payload checksum. Use element-wise `Codable`
+    /// version on platforms with the same byte order and a compatible ABI.
+    /// Snapshots have no payload checksum. Use element-wise `Codable`
     /// encoding when an application-defined interchange format is needed.
     ///
     /// Traps if the encoded layout size is not representable.
@@ -87,7 +87,7 @@ extension MultiArray where Element.RawRepresentation: BinaryArrayData {
     ///
     /// Throws `BinaryMultiArrayError` for invalid metadata, incompatible layout
     /// or endianness, or invalid raw-value domains. Matching representation tags
-    /// do not establish surface-type identity; decode as the intended element
+    /// do not identify the original Swift type. Decode as the intended element
     /// type. See <doc:Serialization> for compatibility limits.
     public init(data: Data) throws {
         let expectedVersion: UInt8 = 2
@@ -225,10 +225,10 @@ extension Data {
 /// A raw representation that can be encoded as a native binary snapshot.
 ///
 /// Storage must contain no references and have a type-determined layout with
-/// fully initialized, deterministic bytes, including padding. Payloads copied
+/// fully initialised, deterministic bytes, including padding. Payloads copied
 /// into reserved storage must be safe to validate and destroy on decode failure
-/// while its published count is zero. The tags describe the representation,
-/// not the surface element type; snapshots are not a stable wire format.
+/// while its published count is zero. The tags identify the storage
+/// representation. Snapshots depend on the platform's memory layout.
 public protocol BinaryArrayData: ArrayData {
     /// The complete representation tag.
     static var type: Type { get }
@@ -241,7 +241,7 @@ public protocol BinaryArrayData: ArrayData {
     /// Appends the complete representation tag.
     static func appendType(to data: inout Data)
 
-    /// Appends only initialized field prefixes in the count-sized layout.
+    /// Appends only initialised field prefixes in the count-sized layout.
     /// `offset` is relative to the payload start, not the start of `data`.
     /// Implementations must match `rawSize`, zero alignment gaps, and never
     /// read unused capacity. Products recursively append their children.
@@ -407,7 +407,7 @@ public indirect enum Type: Equatable, CustomStringConvertible {
 /// The nonrecursive head of a native binary snapshot's representation tag.
 ///
 /// This is exposed by `BinaryArrayData` for compatibility with custom
-/// conformances; it does not identify the original Swift element type.
+/// conformances. The tag describes storage layout.
 @_documentation(visibility: internal)
 public enum TypeHead: RawRepresentable, Equatable, CustomStringConvertible {
     case unit

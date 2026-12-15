@@ -13,36 +13,22 @@
 // limitations under the License.
 
 public extension MultiArray where Element.RawRepresentation: PartialInitializationArrayData {
-    /// Creates an array by initializing a prefix of its storage asynchronously.
+    /// Creates an array by initialising its storage asynchronously.
     ///
-    /// The body receives the uninitialized capacity and an `inout` count starting
-    /// at zero. On success, initialize each index in `0..<initializedCount`
-    /// exactly once, in any order, and no slots outside it. The array publishes
-    /// that prefix without moving elements or reducing allocation capacity.
+    /// The count starts at zero. On success, initialise exactly the reported
+    /// prefix, once per slot, in any order. The result retains its allocation
+    /// capacity. On throw, MultiArray destroys tracked slots independently of
+    /// the count and rethrows the body's error.
     ///
-    /// When both `Element` and its raw representation are `Sendable`, child
-    /// tasks may initialize distinct indices concurrently, with one writer per
-    /// index. Join all child work before returning or throwing, including after
-    /// cancellation or child failure. Update the count only in the parent after
-    /// joining; child tasks must not concurrently access it. The view must not
-    /// escape or remain in use afterward. Same-index races and escaped use are
-    /// undefined behavior.
-    ///
-    /// The reported count must be between zero and capacity, inclusive;
-    /// otherwise, the initializer traps on success or throw. Failure destroys
-    /// initialized tracked slots, independently of the reported count, and
-    /// rethrows the body's typed error; scattered writes need not form a prefix.
-    /// Cancellation takes effect only when the body observes it and throws.
-    ///
-    /// In debug builds, tracked duplicate writes, missing prefix slots, and
-    /// initialized slots outside the reported prefix trigger assertions when
-    /// there is no race. Release builds and representations without tracking
-    /// rely on the caller to uphold the initialization contract.
-    /// See <doc:ConstructingArrays> for examples.
+    /// A reported count outside `0...capacity` traps on success or throw.
+    /// Keep the buffer inside the body. Concurrent writers must use distinct
+    /// indices and finish before the body returns or throws. Set the count
+    /// after they finish. See <doc:ConstructingArrays> for sendability
+    /// requirements and examples.
     ///
     /// - Parameters:
-    ///   - count: The maximum number of elements that can be initialized.
-    ///   - body: A closure that initializes storage and reports the prefix length.
+    ///   - count: The maximum number of elements that can be initialised.
+    ///   - body: A closure that initialises storage and reports the prefix length.
     @available(macOS 10.15, iOS 13, tvOS 13, watchOS 9, *)
     @inlinable
     init<Failure: Error>(

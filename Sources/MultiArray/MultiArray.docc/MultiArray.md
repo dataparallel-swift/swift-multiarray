@@ -1,21 +1,21 @@
 # ``MultiArray``
 
-Store heterogeneous values in a vector-friendly struct-of-arrays layout.
+Store each field of a Swift value in a separate contiguous buffer.
 
 ## Overview
 
 ``MultiArray`` decomposes each element into scalar fields and stores every
 field in a separate contiguous buffer. Its collection interface reconstructs
 ordinary Swift values at the boundary, while operations over the complete
-collection can benefit from improved locality and automatic vectorization.
+collection can benefit from improved locality and automatic vectorisation.
 
 The ``Generic()`` macro derives the required representation:
 
 @Snippet(path: "Guide", slice: "point")
 
-Use a `MultiArray` for fixed-size, field-wise processing when the element
-conforms to ``Generic`` and its raw representation conforms to ``ArrayData``.
-It supports random access and element replacement, but not append or resize.
+Use a `MultiArray` for fixed-size collections of elements whose
+``Generic`` representation conforms to ``ArrayData``. You can read and replace
+elements by index.
 
 ## Topics
 

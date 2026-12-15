@@ -1,4 +1,4 @@
-# Serialization
+# Serialisation
 
 Choose element-wise coding for an application format or native snapshots for
 controlled, representation-compatible storage.
@@ -20,22 +20,22 @@ and ``MultiArray/init(data:)`` copy native representation bytes:
 
 @Snippet(path: "Guide", slice: "binary-snapshot")
 
-Snapshots exclude boxed fields and omit unused capacity. Equal initialized
+Snapshots exclude boxed fields and omit unused capacity. Equal initialised
 representations yield identical snapshots regardless of allocated capacity.
-The format is native-endian and layout-dependent, not a stable wire format.
+The format depends on the platform's byte order and memory layout.
 Round trips are supported within the same major library version on ABI-compatible
 platforms. Use this for controlled caches or same-machine interchange, not
 unversioned long-term storage across architectures or library versions.
 
 Tags identify the raw representation, **not** the original Swift element type.
 For example, `UInt8` and a `UInt8`-backed enum have the same tag. Decode as the
-intended surface type: a matching tag alone cannot distinguish two application
+intended Swift type because a matching tag cannot distinguish two application
 types that use the same representation. ``RawValueRepresentation`` checks each
 raw value against its domain, including when nested inside a product, but it
 does not supply nominal type identity.
 
 Decoding copies into a new allocation and throws ``BinaryMultiArrayError`` for
-invalid headers, incompatible endianness or tags, inconsistent byte counts,
-unrepresentable sizes, and invalid raw-value domains. The payload has no checksum;
-corruption that remains a valid representation need not be detected. Encoding
-traps if its layout size cannot be represented.
+invalid headers, incompatible byte order or tags, inconsistent byte counts,
+unrepresentable sizes, and invalid raw values. The payload has no checksum, so
+corruption may pass undetected if the bytes still represent a valid value.
+Encoding traps if its layout size cannot be represented.

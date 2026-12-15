@@ -19,23 +19,12 @@ import Testing
 @Suite
 struct CodableTests {
     @Test
-    func testStructure() throws {
+    func encodesVersionCountAndValues() throws {
         let array: MultiArray<Int> = [10, 20, 30]
 
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-
-        let data = try encoder.encode(array)
-
-        // Inspect the shape of the JSON dictionary
+        let data = try JSONEncoder().encode(array)
         let jsonObject = try JSONSerialization.jsonObject(with: data) as? [String: Any]
 
-        // Keys exist
-        #expect(jsonObject?["version"] != nil)
-        #expect(jsonObject?["count"] != nil)
-        #expect(jsonObject?["values"] != nil)
-
-        // Values have expected contents
         #expect(jsonObject?["version"] as? Int == 1)
         #expect(jsonObject?["count"] as? Int == 3)
         #expect(jsonObject?["values"] as? [Int] == [10, 20, 30])
@@ -55,6 +44,15 @@ struct CodableTests {
 
         let decoded = try decoder.decode(MultiArray<Int>.self, from: data)
         #expect(decoded == MultiArray<Int>([1, 2, 3]))
+    }
+
+    @Test
+    func rejectsNegativeCount() {
+        let data = Data(#"{"count":-1,"values":[]}"#.utf8)
+
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(MultiArray<Int>.self, from: data)
+        }
     }
 
     @Test

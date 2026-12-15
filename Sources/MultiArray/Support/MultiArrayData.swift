@@ -31,11 +31,11 @@ internal final class MultiArrayData<A: ArrayData> {
     let context: UnsafeMutableRawPointer
 
     // Field pointers use capacity-sized offsets and stay valid for this owner's
-    // lifetime. Changing the initialized count must not recompute their layout.
+    // lifetime. Changing the initialised count must not recompute their layout.
     @usableFromInline
     let storage: A.Buffer
 
-    /// Allocates uninitialized memory for the given number of elements.
+    /// Allocates uninitialised memory for the given number of elements.
     @inlinable
     init(unsafeUninitializedCapacity count: Int) {
         precondition(count >= 0, "MultiArray capacity must be nonnegative")

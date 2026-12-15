@@ -12,21 +12,21 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-/// A fixed-size, reference-semantic struct-of-arrays buffer for reusable scratch.
+/// A fixed-size, reusable buffer with shared struct-of-arrays storage.
 ///
-/// All handles share storage; indexed writes never detach. This owner is not
-/// `Sendable`. A cross-isolation adapter must keep it alive and uphold element
-/// and representation sendability contracts. Concurrent read/write pairs or
-/// multiple writes require disjoint logical indices, or external synchronization
-/// for overlapping access. See <doc:UsingCollections> for examples.
+/// All references observe changes made through the subscript. An adapter that
+/// shares this buffer across isolation domains must keep it alive and satisfy
+/// the sendability requirements for its elements and representations. Ensure
+/// concurrent accesses involving a write use distinct indices, or synchronise
+/// them externally. See <doc:UsingCollections> for examples.
 public final class MultiArrayBuffer<Element> where Element: Generic, Element.RawRepresentation: ArrayData {
     @usableFromInline
     internal let arrayData: MultiArrayData<Element.RawRepresentation>
 
-    /// The fixed number of initialized elements.
+    /// The fixed number of initialised elements.
     public let count: Int
 
-    /// Allocates and initializes every element with a repeating value.
+    /// Allocates and initialises every element with a repeating value.
     @inlinable
     public init(repeating value: Element, count: Int) {
         precondition(count >= 0, "MultiArray capacity must be nonnegative")

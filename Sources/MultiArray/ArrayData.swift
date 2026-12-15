@@ -17,10 +17,9 @@ import Foundation
 /// Storage operations for a raw struct-of-arrays representation.
 ///
 /// To store an application-defined element, conform it to `Generic` and
-/// decompose it into the supplied primitive and representation types. Do not
-/// add an `ArrayData` conformance merely to make an element storable.
-/// Custom conformances are a low-level escape hatch for specialized physical
-/// storage layouts; incorrect memory management can violate memory safety.
+/// decompose it into the supplied representation types. Custom `ArrayData`
+/// conformances are for specialised storage layouts and must manage memory
+/// safely.
 /// Operations must preserve value ownership and support the supplied capacity
 /// with independent logical indices. For cross-isolation use, reads must not
 /// mutate shared state or expose hidden non-sendable values, and disjoint-index
@@ -29,25 +28,25 @@ public protocol ArrayData {
     /// Typed storage referring to regions of the owning allocation.
     associatedtype Buffer
 
-    /// Initializes one previously uninitialized logical element.
+    /// Initialises one previously uninitialised logical element.
     static func initialize(_ arrayData: Buffer, at: Int, to value: Self)
 
-    /// Initializes the first `count` elements of an uninitialized destination
-    /// from initialized, nonoverlapping source storage. Implementations must
+    /// Initialises the first `count` elements of an uninitialised destination
+    /// from initialised, nonoverlapping source storage. Implementations must
     /// preserve value ownership, including retaining reference-valued fields.
     static func initialize(_ arrayData: Buffer, from: Buffer, count: Int)
-    /// Initializes a prefix of uninitialized storage with copies of a value.
+    /// Initialises a prefix of uninitialised storage with copies of a value.
     static func initialize(_ arrayData: Buffer, repeating: Self, count: Int)
-    /// Destroys exactly the initialized prefix, preserving unused capacity.
+    /// Destroys exactly the initialised prefix, preserving unused capacity.
     static func deinitialize(_ arrayData: Buffer, count: Int)
 
-    /// Reads an initialized logical element without changing storage.
+    /// Reads an initialised logical element without changing storage.
     static func read(_ arrayData: Buffer, at index: Int) -> Self
-    /// Replaces an initialized element, releasing its previous value as needed.
+    /// Replaces an initialised element, releasing its previous value as needed.
     static func write(_ arrayData: Buffer, at index: Int, to value: Self)
 
     /// Reserves typed field regions and advances `context` to their end.
-    /// The regions must agree with `rawSize`; alignment gaps must be zeroed.
+    /// Match the regions in `rawSize` and set alignment gaps to zero.
     static func reserve(capacity: Int, from context: inout UnsafeMutableRawPointer) -> Buffer
 
     /// Returns the end offset, or `nil` for invalid capacity, offset,
@@ -56,18 +55,18 @@ public protocol ArrayData {
     static func rawSize(capacity: Int, from offset: Int) -> Int?
 }
 
-/// An opt-in refinement for representations whose initialized elements may be
+/// An opt-in refinement for representations whose initialised elements may be
 /// scattered rather than forming the prefix required by `ArrayData.deinitialize`.
 ///
-/// Arbitrary-order initializers can omit their per-element flags when
+/// Arbitrary-order initialisers can omit their per-element flags when
 /// `requiresInitializationTracking` is false. Conformers returning `false` must
-/// be safe to abandon partially initialized storage without destruction.
-/// Conformers returning `true` must destroy exactly one initialized logical
+/// be safe to abandon partially initialised storage without destruction.
+/// Conformers returning `true` must destroy exactly one initialised logical
 /// element in `deinitialize(_:at:)`.
 public protocol PartialInitializationArrayData: ArrayData {
-    /// Whether abandoning initialized slots requires element destruction.
+    /// Whether abandoning initialised slots requires element destruction.
     static var requiresInitializationTracking: Bool { get }
-    /// Destroys one initialized logical element without touching other indices.
+    /// Destroys one initialised logical element without touching other indices.
     static func deinitialize(_ arrayData: Buffer, at index: Int)
 }
 
@@ -96,7 +95,7 @@ extension ArrayData where Buffer == UnsafeMutablePointer<Self> {
         // really is) so instead of relying on the optimisation to fire just
         // call memcpy directly.
         //
-        // > destination.initialize(from: source, count: count)
+        // > destination.initialise(from: source, count: count)
         memcpy(destination, source, count * MemoryLayout<Self>.stride)
     }
 

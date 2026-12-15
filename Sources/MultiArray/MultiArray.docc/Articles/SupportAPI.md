@@ -12,25 +12,23 @@ appropriate. ``Box()`` derives storage for a mutable boxed property. See
 <doc:RepresentingCustomTypes> for examples and limitations.
 
 ``UnsafeUninitializedMultiArrayBuffer`` is the view passed to the unsafe
-construction initializers. The old name, `UninitializedMultiArrayData`, remains
+construction initialisers. The old name, `UninitializedMultiArrayData`, remains
 available as a deprecated alias. See <doc:ConstructingArrays> for the distinct
 prefix-cleanup and synchronous/asynchronous scattered-cleanup contracts.
 
 ``MultiArrayBuffer`` is separate reusable scratch storage. It has reference
 semantics and writes in place, unlike the copy-on-write `MultiArray`. An
 adapter that shares it across isolation domains must guarantee disjoint-index
-access or synchronize overlapping operations. See <doc:UsingCollections>.
+access or synchronise overlapping operations. See <doc:UsingCollections>.
 
 ## Advanced protocols and helpers
 
 ``ArrayData`` defines storage operations for raw representations. To store a new
 application type, conform it to ``Generic`` and decompose it into the supplied
-representations; do not add an `ArrayData` conformance just to make it
-storable. A custom conformance is a low-level escape hatch for a specialized
-physical layout, such as a bit-packed column, and incorrect memory management
-can violate memory safety. ``BinaryArrayData`` is a further opt-in for
-representations that can be safely encoded and decoded as a native binary
-snapshot. ``BinaryMultiArrayError`` reports snapshot decoding failures. See
+representations. Custom `ArrayData` conformances are for specialised storage
+layouts, such as a bit-packed column. They are responsible for memory safety.
+``BinaryArrayData`` adds support for native binary snapshots.
+``BinaryMultiArrayError`` reports snapshot decoding failures. See
 <doc:Serialization> for format limitations and examples.
 
 The `T2` through `T16` tuple-like types help write representations with

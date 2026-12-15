@@ -22,35 +22,27 @@ extension MultiArray: Decodable where Element: Decodable {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
 
-        // If the version tag is absent, decode as v1. Only the 2.0.0 release
-        // did not include a version tag, but was added since 2.1.0. This format
-        // is a fairly (human) readable encoding of just {count, values}.
+        // Version 2.0.0 did not write a version field. Its format is version 1.
         let version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 1
+        guard version == 1 else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .version, in: container, debugDescription: "Unsupported MultiArray coding version: \(version)"
+            )
+        }
 
-        switch version {
-            case 1:
-                let count = try container.decode(Int.self, forKey: .count)
-                var values = try container.nestedUnkeyedContainer(forKey: .values)
-                self = try .init(count: count) { _ in
-                    try values.decode(Element.self)
-                }
+        let count = try container.decode(Int.self, forKey: .count)
+        guard count >= 0 else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .count, in: container, debugDescription: "MultiArray count must be non-negative"
+            )
+        }
 
-                if !values.isAtEnd {
-                    throw DecodingError.dataCorrupted(
-                        .init(
-                            codingPath: values.codingPath,
-                            debugDescription: "More values than expected for count: \(count)"
-                        )
-                    )
-                }
-
-            default:
-                throw DecodingError.dataCorrupted(
-                    .init(
-                        codingPath: container.codingPath,
-                        debugDescription: "Unsupported MultiArray coding version: \(version)"
-                    )
-                )
+        var values = try container.nestedUnkeyedContainer(forKey: .values)
+        self = try .init(count: count) { _ in try values.decode(Element.self) }
+        guard values.isAtEnd else {
+            throw DecodingError.dataCorruptedError(
+                in: values, debugDescription: "More values than expected for count: \(count)"
+            )
         }
     }
 }

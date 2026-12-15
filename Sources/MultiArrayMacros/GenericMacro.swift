@@ -197,7 +197,7 @@ public struct GenericExtensionMacro: ExtensionMacro {
                     effectiveTypes[index] = sharedType
                 }
                 else {
-                    // An initializer starts an independently inferred binding rather than
+                    // An initialiser starts an independently inferred binding rather than
                     // inheriting a later binding's trailing type annotation.
                     sharedType = nil
                 }
