@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-15
+
 ### Added
 
 - Add synchronous construction with `initializationOrder: .scattered`. If the closure throws, MultiArray destroys the slots that were initialised. Storage that needs no element destruction also needs no tracking allocation.
@@ -102,7 +104,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Initial release
 
-[Unreleased]: https://github.com/dataparallel-swift/swift-multiarray/compare/3.0.0...HEAD
+[Unreleased]: https://github.com/dataparallel-swift/swift-multiarray/compare/3.1.0...HEAD
+[3.1.0]: https://github.com/dataparallel-swift/swift-multiarray/compare/3.0.0...3.1.0
 [3.0.0]: https://github.com/dataparallel-swift/swift-multiarray/compare/2.1.0...3.0.0
 [2.1.0]: https://github.com/dataparallel-swift/swift-multiarray/compare/2.0.0...2.1.0
 [2.0.0]: https://github.com/dataparallel-swift/swift-multiarray/compare/1.0.0...2.0.0
